@@ -24,12 +24,13 @@ cp .env.example .env     # optional: ports, a password for the hub, HTTPS
 python3 manage.py up
 ```
 
-The first build takes a while, and each app downloads its models when first used. Set up each app as its own README says, including its `.env`.
+This builds and runs the hub and every app in Docker; the hub is then at `http://<host>:8080`. `manage.py` itself runs on the host, not in a container. The first build takes a while, and each app downloads its models when first used. Set up each app as its own README says, including its `.env`.
 
 | | |
 |---|---|
 | `python3 manage.py up` | Build and start everything. Run it again after changing a `.env` or updating a repo |
 | `python3 manage.py up chatterbox webui` | Only these, and the hub |
+| `python3 manage.py up manager` | Only the hub. `docker compose up -d --build` does the same, but ignores `HTTPS=1` |
 | `python3 manage.py stop framepack` | Stop one app (no name: everything) |
 | `python3 manage.py logs qwen-image` | Follow an app's log |
 | `python3 manage.py ps` | List the containers |
@@ -38,7 +39,7 @@ The first build takes a while, and each app downloads its models when first used
 `manage.py` runs `docker compose` in each app's repo with that repo's own `docker-compose.yml` and `.env`, so an app has the same containers, volumes and settings as when you start it there. It changes only three things:
 
 * **The port**, which would clash otherwise. The apps' ports are in this repo's `.env`, and `PORT` in theirs is ignored.
-* **The network**: the app also joins the hub's ([docker/app.yml](docker/app.yml)).
+* **The network**: the app also joins the hub's ([docker/app.yml](docker/app.yml)). An app started from its own repo isn't on it, so the hub shows it as not running; `python3 manage.py up <app>` fixes that and keeps its data.
 * **The webui** starts with `--skip-load-model-at-start`, so it uses no VRAM until it is needed ([docker/webui.yml](docker/webui.yml)).
 
 To keep VRAM free at startup, avoid `--preload` in the other apps' serve flags. If you used an app's HTTPS stack before, stop that first with `docker compose -f docker-compose.https.yml down` in its repo.
@@ -61,7 +62,7 @@ The certificate is self-signed, so the browser warns once per port. To use your 
 * **Clear the others** makes room for an app before you use its own UI, which doesn't go through the hub.
 * **Clear all memory** unloads every app that isn't busy.
 
-A running app keeps a few hundred MB of VRAM after clearing. Only stopping it (`python3 manage.py stop <app>`) frees that.
+A running app keeps a few hundred MB of VRAM after clearing. Only stopping it (`python3 manage.py stop <app>`) frees that; the hub can't start or stop containers.
 
 **API explorer** lists each app's endpoints with example requests, every parameter, and the answer as JSON, audio, images or video. Jobs are followed until they finish. Lists such as voices, presets, models and recent jobs come from the app while it is running. Each request is also shown as a `curl` command. For the webui there are four examples: text to image and image to image, each with and without ControlNet.
 
