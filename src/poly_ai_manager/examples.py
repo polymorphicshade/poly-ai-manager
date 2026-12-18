@@ -53,6 +53,7 @@ SUGGESTIONS: dict[str, dict[str, dict[str, str]]] = {
     },
     "qwen-chat": {
         "chat_id": {"path": "/api/chats", "at": "chats", "value": "id", "label": "title"},
+        "preset_id": {"path": "/api/presets", "at": "presets", "value": "id", "label": "name"},
     },
     "framepack": {
         "job_id": {"path": "/api/jobs", "value": "id", "label": "kind"},
@@ -377,15 +378,19 @@ QWEN_CHAT: Groups = {
         "GET /v1/models": Op("List models"),
     },
     "Chats": {
-        "GET /api/chats": Op("List chats"),
-        "POST /api/chats": Op("Start a chat", [ex("Untitled"), ex("With a title", title="Holiday plans")]),
+        "GET /api/chats": Op("List or search chats", [ex("All"), ex("Search", q="holiday plans")]),
+        "POST /api/chats": Op("Start a chat", [ex("Untitled"), ex("With a title", title="Holiday plans"), ex("With a preset", preset_id=None)]),
         "GET /api/chats/{chat_id}": Op("Read a chat", [ex("Read", chat_id=None)]),
-        "PATCH /api/chats/{chat_id}": Op("Rename a chat", [ex("Rename", chat_id=None, title="Holiday plans")]),
+        "PATCH /api/chats/{chat_id}": Op("Change a chat", [ex("Rename", chat_id=None, title="Holiday plans"), ex("Use a preset", chat_id=None, preset_id=None)]),
         "DELETE /api/chats/{chat_id}": Op("Delete a chat", [ex("Delete", chat_id=None)]),
+        "POST /api/chats/{chat_id}/version": Op("Go to another version of a message", [ex("Go to", chat_id=None, message_id=None)]),
+        "GET /api/chats/{chat_id}/export": Op("Download a chat", [ex("Markdown", chat_id=None), ex("Everything, as JSON", chat_id=None, format="json")]),
+        "GET /api/export": Op("Download all chats"),
     },
     "Replies": {
         "POST /api/chats/{chat_id}/messages": Op("Send a message", [
             ex("Wait for the reply", chat_id=None, text="Suggest three day trips from Lisbon.", stream=False),
+            ex("Search the web", chat_id=None, text="What is new in the latest llama.cpp release?", tools=True, stream=False),
             ex("Think harder", chat_id=None, text="How many times does the digit 7 appear in the numbers from 1 to 1000?", effort="xhigh", stream=False),
             ex("As events", chat_id=None, text="Tell me a short story.", effort="off", stream=True),
         ]),
@@ -394,7 +399,16 @@ QWEN_CHAT: Groups = {
         "GET /api/chats/{chat_id}/stream": Op("Follow the reply", [ex("Follow", chat_id=None)]),
     },
     "Attachments": {
-        "POST /api/files": Op("Upload an image or video", [ex("Upload", file=None)]),
+        "POST /api/files": Op("Upload an image, video or document", [ex("Upload", file=None)]),
+    },
+    "Settings": {
+        "GET /api/presets": Op("List presets"),
+        "POST /api/presets": Op("Add a preset", [ex("Short answers", name="Brief", text="Answer in at most three sentences.")]),
+        "PUT /api/presets/{preset_id}": Op("Change a preset", [ex("Change", preset_id=None, name="Brief", text="Answer in one sentence.")]),
+        "DELETE /api/presets/{preset_id}": Op("Delete a preset", [ex("Delete", preset_id=None)]),
+        "GET /api/settings": Op("Settings"),
+        "PATCH /api/settings": Op("Set the SearXNG address", [ex("Set", searxng_url="http://192.168.1.20:8080"), ex("Turn web search off", searxng_url="")]),
+        "POST /api/settings/test-search": Op("Test web search", [ex("The address in use"), ex("Another address", searxng_url="http://192.168.1.20:8080")]),
     },
     "Model": {
         "GET /api/health": Op("Health"),

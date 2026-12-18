@@ -63,7 +63,8 @@ def test_kinds():
     assert not find(framepack, "/api/join")["gpu"]
     gpu = {op["path"]: op["gpu"] for g in catalog(qwen_chat) for op in g["operations"] if op["method"] == "POST"}
     assert gpu == {"/v1/chat/completions": True, "/api/load": True, "/api/chats/{chat_id}/messages": True, "/api/chats/{chat_id}/regenerate": True,
-                   "/api/unload": False, "/api/files": False, "/api/chats": False, "/api/chats/{chat_id}/stop": False}
+                   "/api/unload": False, "/api/files": False, "/api/chats": False, "/api/chats/{chat_id}/stop": False,
+                   "/api/chats/{chat_id}/version": False, "/api/presets": False, "/api/settings/test-search": False}
 
 
 def test_endpoints_without_an_example_are_listed_too():

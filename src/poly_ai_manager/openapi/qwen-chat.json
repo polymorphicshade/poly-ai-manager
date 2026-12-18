@@ -94,14 +94,40 @@
     "tags": [
      "chats"
     ],
-    "summary": "All chats, most recent first",
+    "summary": "All chats, most recent first, or those that match a search",
+    "description": "A chat found by one of its messages has a `match` with the message's id and an extract.",
     "operationId": "list_chats_api_chats_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 200,
+       "description": "Words to look for in titles and messages",
+       "default": "",
+       "title": "Q"
+      },
+      "description": "Words to look for in titles and messages"
+     }
+    ],
     "responses": {
      "200": {
       "description": "Successful Response",
       "content": {
        "application/json": {
         "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
        }
       }
      }
@@ -150,6 +176,7 @@
      "chats"
     ],
     "summary": "A chat with its messages",
+    "description": "`versions` lists the ids of all versions of a message, if you edited it or asked for another reply. `steps` are the tools a reply used on the way, with what was written before each. A `summary` means that the model gets that text instead of the messages before this one.",
     "operationId": "get_chat_api_chats__chat_id__get",
     "parameters": [
      {
@@ -187,8 +214,8 @@
     "tags": [
      "chats"
     ],
-    "summary": "Rename a chat",
-    "operationId": "rename_chat_api_chats__chat_id__patch",
+    "summary": "Rename a chat, or change its preset",
+    "operationId": "change_chat_api_chats__chat_id__patch",
     "parameters": [
      {
       "name": "chat_id",
@@ -205,7 +232,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/Rename"
+        "$ref": "#/components/schemas/ChatChanges"
        }
       }
      }
@@ -270,13 +297,129 @@
     }
    }
   },
+  "/api/chats/{chat_id}/version": {
+   "post": {
+    "tags": [
+     "chats"
+    ],
+    "summary": "Go to another version of a message",
+    "description": "Also brings back the messages that came after that version.",
+    "operationId": "show_version_api_chats__chat_id__version_post",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Version"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chats/{chat_id}/export": {
+   "get": {
+    "tags": [
+     "chats"
+    ],
+    "summary": "Download a chat",
+    "description": "Markdown has the conversation, JSON has everything: thoughts, tool results and other versions of messages.",
+    "operationId": "export_chat_api_chats__chat_id__export_get",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "markdown",
+        "json"
+       ],
+       "type": "string",
+       "default": "markdown",
+       "title": "Format"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/export": {
+   "get": {
+    "tags": [
+     "chats"
+    ],
+    "summary": "Download all chats",
+    "description": "A zip with each chat as Markdown, and all of them in `chats.json`. Attachments are not included.",
+    "operationId": "export_all_api_export_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    }
+   }
+  },
   "/api/chats/{chat_id}/messages": {
    "post": {
     "tags": [
      "replies"
     ],
     "summary": "Send a message and get the reply",
-    "description": "The events are `start` (the reply so far), `status` (while the model loads), `reasoning`, `content` and `done` (the finished reply). The reply is finished and saved even if you stop listening.",
+    "description": "The events are `start` (the reply so far), `status` (while the model loads, for example), `reasoning` and `content` (more text), `step` (what was written so far led to using tools; the text starts over), `tool` (a tool call with its result) and `done` (the finished reply). The reply is finished and saved even if you stop listening.",
     "operationId": "send_message_api_chats__chat_id__messages_post",
     "parameters": [
      {
@@ -326,7 +469,8 @@
     "tags": [
      "replies"
     ],
-    "summary": "Replace the last reply with a new one",
+    "summary": "Write the last reply again",
+    "description": "The old reply is kept as another version, unless it was empty.",
     "operationId": "regenerate_api_chats__chat_id__regenerate_post",
     "parameters": [
      {
@@ -456,7 +600,8 @@
     "tags": [
      "attachments"
     ],
-    "summary": "Upload an image or a video to attach to a message",
+    "summary": "Upload a file to attach to a message",
+    "description": "PDFs and text files are turned into text. Scanned pages go to the model as pictures.",
     "operationId": "upload_api_files_post",
     "requestBody": {
      "content": {
@@ -511,6 +656,246 @@
     "responses": {
      "200": {
       "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/presets": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Saved instructions for the model",
+    "operationId": "list_presets_api_presets_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Add a preset",
+    "operationId": "add_preset_api_presets_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Preset"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/presets/{preset_id}": {
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Change a preset",
+    "description": "Chats that use it follow the new instructions from their next reply.",
+    "operationId": "change_preset_api_presets__preset_id__put",
+    "parameters": [
+     {
+      "name": "preset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Preset Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Preset"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Delete a preset",
+    "description": "Chats that use it go on without instructions.",
+    "operationId": "delete_preset_api_presets__preset_id__delete",
+    "parameters": [
+     {
+      "name": "preset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Preset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/settings": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "What can be changed while the server runs",
+    "operationId": "get_settings_api_settings_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Change settings",
+    "operationId": "change_settings_api_settings_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettingsChanges"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/settings/test-search": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Try a web search",
+    "operationId": "test_search_api_settings_test_search_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SearchTest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
      },
      "422": {
       "description": "Validation Error",
@@ -601,6 +986,26 @@
       "description": "How much the model thinks before it answers",
       "default": "high"
      },
+     "tools": {
+      "type": "boolean",
+      "title": "Tools",
+      "description": "Let the model search the web, read web pages and calculate",
+      "default": true
+     },
+     "utc_offset": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 840.0,
+        "minimum": -840.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Utc Offset",
+      "description": "Your clock's offset from UTC in minutes, so that the model knows today's date"
+     },
      "stream": {
       "type": "boolean",
       "title": "Stream",
@@ -618,7 +1023,7 @@
       "format": "binary",
       "contentMediaType": "application/octet-stream",
       "title": "File",
-      "description": "JPEG, PNG, GIF, WebP, BMP, MP4, WebM, MOV or MKV"
+      "description": "An image (JPEG, PNG, GIF, WebP, BMP), a video (MP4, WebM, MOV, MKV), a PDF or any text file (code, CSV, Markdown, ...)"
      }
     },
     "type": "object",
@@ -626,6 +1031,38 @@
      "file"
     ],
     "title": "Body_upload_api_files_post"
+   },
+   "ChatChanges": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "preset_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Preset Id",
+      "description": "null: no instructions"
+     }
+    },
+    "type": "object",
+    "title": "ChatChanges",
+    "description": "Only the fields that are given change."
    },
    "ChatCompletion": {
     "properties": {
@@ -740,6 +1177,18 @@
       "title": "Title",
       "description": "Empty: taken from the first message",
       "default": ""
+     },
+     "preset_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Preset Id",
+      "description": "The preset with its instructions. Left out: the default preset. null: none"
      }
     },
     "type": "object",
@@ -758,6 +1207,26 @@
       "title": "Effort",
       "description": "How much the model thinks before it answers",
       "default": "high"
+     },
+     "tools": {
+      "type": "boolean",
+      "title": "Tools",
+      "description": "Let the model search the web, read web pages and calculate",
+      "default": true
+     },
+     "utc_offset": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 840.0,
+        "minimum": -840.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Utc Offset",
+      "description": "Your clock's offset from UTC in minutes, so that the model knows today's date"
      },
      "stream": {
       "type": "boolean",
@@ -779,25 +1248,84 @@
       "title": "Attachments",
       "description": "Ids of files uploaded with POST /api/files",
       "default": []
+     },
+     "edit_of": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Edit Of",
+      "description": "An earlier message of yours that this one replaces. The old version is kept, with everything after it"
      }
     },
     "type": "object",
     "title": "NewMessage"
    },
-   "Rename": {
+   "Preset": {
     "properties": {
-     "title": {
+     "name": {
       "type": "string",
-      "maxLength": 200,
+      "maxLength": 60,
       "minLength": 1,
-      "title": "Title"
+      "title": "Name"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Text",
+      "description": "Instructions for the model, e.g. \"Answer in French\""
+     },
+     "default": {
+      "type": "boolean",
+      "title": "Default",
+      "description": "Use it for new chats",
+      "default": false
      }
     },
     "type": "object",
     "required": [
-     "title"
+     "name",
+     "text"
     ],
-    "title": "Rename"
+    "title": "Preset"
+   },
+   "SearchTest": {
+    "properties": {
+     "searxng_url": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Searxng Url",
+      "description": "Empty: the one in use",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "SearchTest"
+   },
+   "SettingsChanges": {
+    "properties": {
+     "searxng_url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Searxng Url",
+      "description": "Where SearXNG is, for web search. Empty: off. null: what is set in .env"
+     }
+    },
+    "type": "object",
+    "title": "SettingsChanges",
+    "description": "Only the fields that are given change."
    },
    "ValidationError": {
     "properties": {
@@ -838,6 +1366,20 @@
      "type"
     ],
     "title": "ValidationError"
+   },
+   "Version": {
+    "properties": {
+     "message_id": {
+      "type": "integer",
+      "title": "Message Id",
+      "description": "One of the message's `versions`"
+     }
+    },
+    "type": "object",
+    "required": [
+     "message_id"
+    ],
+    "title": "Version"
    }
   }
  }

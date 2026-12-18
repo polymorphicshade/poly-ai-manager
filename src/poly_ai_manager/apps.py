@@ -90,7 +90,7 @@ APPS = [
         description="Chat with Qwen4 about text, images and video",
         status_path="/api/health", read_status=_one_model_status,
         # A reply is streamed, so it outlasts its turn here; the app refuses to unload until it is done.
-        light=r"/api/(unload|files|chats|chats/[^/]+/stop)",
+        light=r"/api/(unload|files|presets|settings/test-search|chats|chats/[^/]+/(stop|version))",
     ),
     App(
         id="webui", name="Stable Diffusion WebUI", repo="poly-stable-diffusion-webui", env="WEBUI", default_port=7860, inner_port=7860, https_port=8446,
