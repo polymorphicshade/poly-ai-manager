@@ -46,7 +46,7 @@ def test_examples_match_the_api(app):
 
 
 def test_kinds():
-    chatterbox, qwen_tts, qwen_image, framepack, webui = APPS
+    chatterbox, qwen_tts, qwen_image, framepack, qwen_chat, webui = APPS
     find = lambda app, path: next(op for g in catalog(app) for op in g["operations"] if op["path"] == path and op["method"] == "POST")
     kinds = lambda op: {f["name"]: f["kind"] for f in op["fields"]}
     turbo = find(chatterbox, "/api/tts/turbo")
@@ -61,6 +61,9 @@ def test_kinds():
     generate = find(framepack, "/api/generate")  # its document leaves out the /api prefix
     assert kinds(generate)["seconds"] == "number" and generate["gpu"]
     assert not find(framepack, "/api/join")["gpu"]
+    gpu = {op["path"]: op["gpu"] for g in catalog(qwen_chat) for op in g["operations"] if op["method"] == "POST"}
+    assert gpu == {"/v1/chat/completions": True, "/api/load": True, "/api/chats/{chat_id}/messages": True, "/api/chats/{chat_id}/regenerate": True,
+                   "/api/unload": False, "/api/files": False, "/api/chats": False, "/api/chats/{chat_id}/stop": False}
 
 
 def test_endpoints_without_an_example_are_listed_too():

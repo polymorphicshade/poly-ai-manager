@@ -66,7 +66,7 @@ def test_gpu_requests_free_the_others_first(world, client):
     assert r.headers["x-tts-metadata"].startswith("%7B")
     assert r.headers["x-gpu-freed"] == "Qwen Image" and "x-gpu-warning" not in r.headers
     assert world.log[-1] == "run chatterbox" and "unload chatterbox" not in world.log
-    assert sorted(world.log[:-1]) == ["unload qwen-image", "unload qwen-tts", "unload webui"]
+    assert sorted(world.log[:-1]) == ["unload qwen-chat", "unload qwen-image", "unload qwen-tts", "unload webui"]
     assert world.fakes["chatterbox"].loaded == ["turbo"] and world.fakes["qwen-image"].loaded == []
 
 

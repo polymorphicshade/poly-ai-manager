@@ -48,7 +48,7 @@ def test_up_runs_each_repos_own_compose_file(repos):
     assert manage.main(["up"]) == 0
     assert [c[0] for c in calls] == ["poly-ai-manager", *(a.repo for a in APPS)]  # the hub's network first, and no poly-wan
     ports = [env["PORT"] for _, _, env in calls]
-    assert len(set(ports)) == 6 and ports[0] == "8080"
+    assert len(set(ports)) == 7 and ports[0] == "8080"
     _, command, env = calls[-1]
     assert command == ["docker", "compose", "-f", "docker-compose.yml", "-f", str(root / "docker/app.yml"),
                        "-f", str(root / "docker/webui.yml"), "up", "-d", "--build"]
@@ -64,7 +64,7 @@ def test_choosing_apps_and_order(repos):
     assert [c[0] for c in calls] == ["poly-qwen-tts"]
     calls.clear()
     manage.main(["down"])
-    assert calls[-1][0] == "poly-ai-manager" and len(calls) == 6 and calls[-1][1][-1] == "down"
+    assert calls[-1][0] == "poly-ai-manager" and len(calls) == 7 and calls[-1][1][-1] == "down"
     for bad in (["up", "poly-wan"], ["logs"], ["logs", "nope"]):
         with pytest.raises(SystemExit):
             manage.main(bad)

@@ -11,7 +11,7 @@ COPY entrypoint.sh /usr/local/bin/tls-entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/tls-entrypoint.sh \
     && chmod +x /usr/local/bin/tls-entrypoint.sh
 
-EXPOSE 8440-8445
+EXPOSE 8440-8446
 
 # Generates the cert if missing, then hands off to nginx's own entrypoint.
 ENTRYPOINT ["/usr/local/bin/tls-entrypoint.sh"]

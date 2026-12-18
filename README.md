@@ -14,6 +14,7 @@ Run the poly-* AI apps on one machine with one GPU (made for about 24 GB of VRAM
 | Stable Diffusion WebUI | `poly-stable-diffusion-webui` | `http://<host>:7860` | `/apps/webui/` |
 | FramePack Studio | `poly-framepack-studio` | `http://<host>:7861` | `/apps/framepack/` |
 | Qwen Image | `poly-qwen-image` | `http://<host>:7862` | `/apps/qwen-image/` |
+| Qwen Chat | `poly-qwen-chat` | `http://<host>:8002` | `/apps/qwen-chat/` |
 
 ## Setup with Docker (Linux server)
 
@@ -50,7 +51,7 @@ Set `MANAGER_AUTH=user:password` if other people can reach the machine. The hub 
 
 ### HTTPS
 
-Browsers only allow microphone recording on HTTPS pages or `localhost`. In `.env`, set `HTTPS=1` and list every address you will type in the browser in `TLS_SAN`, then run `python3 manage.py up`. The hub is at `https://<host>:8443`, and the apps are on the ports after it (8444 to 8448, see `.env.example`). The plain HTTP ports then only answer on the machine itself.
+Browsers only allow microphone recording on HTTPS pages or `localhost`. In `.env`, set `HTTPS=1` and list every address you will type in the browser in `TLS_SAN`, then run `python3 manage.py up`. The hub is at `https://<host>:8443`, and the apps are on the ports after it (8444 to 8449, see `.env.example`). The plain HTTP ports then only answer on the machine itself.
 
 The certificate is self-signed, so the browser warns once per port. To use your own, put `fullchain.pem` and `privkey.pem` in `./certs`.
 
@@ -88,7 +89,7 @@ curl -X POST http://localhost:8080/api/apps/qwen-image/unload
 
 ### GPU turns
 
-Requests that need the GPU take turns by app. Requests for the same app run together. A request for another app waits until they finish, including jobs queued inside the app, then the others' models are unloaded and it starts. Waiting requests go first come, first served, so a request can take a long time while FramePack works through a queue. Clients should allow for that with a long timeout.
+Requests that need the GPU take turns by app. Requests for the same app run together. A request for another app waits until they finish, including jobs queued inside the app and chat replies still being written, then the others' models are unloaded and it starts. Waiting requests go first come, first served, so a request can take a long time while FramePack works through a queue. Clients should allow for that with a long timeout.
 
 * Send the header `X-Free-GPU: 0` to skip this for one request, when you know two apps fit in memory together. `MANAGER_FREE_GPU=0` turns it off by default, and `X-Free-GPU: 1` turns it on for one request.
 * The response header `X-GPU-Freed` names the apps that were unloaded. `X-GPU-Warning` says when one could not be, in which case the request ran anyway.
@@ -113,7 +114,7 @@ uv sync
 uv run poly-ai-manager serve     # http://127.0.0.1:8080, or START.bat / START.sh
 ```
 
-It looks for the apps on `127.0.0.1` at the ports in the table above. The apps' own start scripts all use port 8000 or 7860, so give each one its port, e.g. `START.bat --port 8001` for Qwen3-TTS. To look elsewhere, set `<APP>_PORT` or `<APP>_URL`, e.g. `QWEN_TTS_URL=http://192.168.1.50:8001`. The names are `CHATTERBOX`, `QWEN_TTS`, `WEBUI`, `FRAMEPACK` and `QWEN_IMAGE`. For the webui's password, set `COMMANDLINE_ARGS` to the flags it was started with. The hub reads these from the environment, not from `.env`.
+It looks for the apps on `127.0.0.1` at the ports in the table above. The apps' own start scripts all use port 8000 or 7860, so give each one its port, e.g. `START.bat --port 8001` for Qwen3-TTS. To look elsewhere, set `<APP>_PORT` or `<APP>_URL`, e.g. `QWEN_TTS_URL=http://192.168.1.50:8001`. The names are `CHATTERBOX`, `QWEN_TTS`, `WEBUI`, `FRAMEPACK`, `QWEN_IMAGE` and `QWEN_CHAT`. For the webui's password, set `COMMANDLINE_ARGS` to the flags it was started with. The hub reads these from the environment, not from `.env`.
 
 ## Development
 
@@ -124,4 +125,4 @@ uv run pytest      # fake apps; no GPU, Docker or models needed
 * `src/poly_ai_manager/apps.py` lists the apps, `examples.py` holds the example requests, `gpu.py` the GPU turns, `api.py` the server and `web/` the UI.
 * The explorer reads an app's OpenAPI document live while the app runs, and the copy in `src/poly_ai_manager/openapi/` while it doesn't. After changing an app's API, run `python scripts/snapshot_openapi.py`.
 * The tests check the examples against those copies, and `manage.py` against the apps' compose files when they are checked out next to this one.
-* To add an app, give it `POST /api/unload?wait=` (409 while busy), a `docker-compose.yml` whose service is called `app` and published on `PORT`, then add it to `apps.py`, `examples.py`, `.env.example`, `docker-compose.https.yml` and `docker/nginx/nginx.conf`.
+* To add an app, give it `POST /api/unload?wait=` (409 while busy), a `docker-compose.yml` whose service is called `app` and published on `PORT`, then add it to `apps.py`, `examples.py`, `.env.example`, `docker-compose.https.yml`, `docker/nginx/` and `scripts/snapshot_openapi.py`.

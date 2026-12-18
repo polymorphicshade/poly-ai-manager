@@ -1,0 +1,844 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Qwen Chat",
+  "description": "Chat with Qwen4-35B-A3B and similar models. `/api/chats` keeps the history; `/v1/chat/completions` is OpenAI-compatible and keeps nothing.",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/health": {
+   "get": {
+    "tags": [
+     "model"
+    ],
+    "summary": "Whether the server is up, and what the model is doing",
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/load": {
+   "post": {
+    "tags": [
+     "model"
+    ],
+    "summary": "Load the model now instead of with the next message",
+    "description": "Downloads it first if needed. Answers when the model is ready.",
+    "operationId": "load_model_api_load_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/unload": {
+   "post": {
+    "tags": [
+     "model"
+    ],
+    "summary": "Free the GPU memory",
+    "description": "The model loads again with the next message. Never interrupts a reply.",
+    "operationId": "unload_api_unload_post",
+    "parameters": [
+     {
+      "name": "wait",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "description": "Let a running reply finish first instead of answering 409",
+       "default": false,
+       "title": "Wait"
+      },
+      "description": "Let a running reply finish first instead of answering 409"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chats": {
+   "get": {
+    "tags": [
+     "chats"
+    ],
+    "summary": "All chats, most recent first",
+    "operationId": "list_chats_api_chats_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "chats"
+    ],
+    "summary": "Start a chat",
+    "operationId": "create_chat_api_chats_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewChat"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chats/{chat_id}": {
+   "get": {
+    "tags": [
+     "chats"
+    ],
+    "summary": "A chat with its messages",
+    "operationId": "get_chat_api_chats__chat_id__get",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "chats"
+    ],
+    "summary": "Rename a chat",
+    "operationId": "rename_chat_api_chats__chat_id__patch",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Rename"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "chats"
+    ],
+    "summary": "Delete a chat and its attachments",
+    "operationId": "delete_chat_api_chats__chat_id__delete",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chats/{chat_id}/messages": {
+   "post": {
+    "tags": [
+     "replies"
+    ],
+    "summary": "Send a message and get the reply",
+    "description": "The events are `start` (the reply so far), `status` (while the model loads), `reasoning`, `content` and `done` (the finished reply). The reply is finished and saved even if you stop listening.",
+    "operationId": "send_message_api_chats__chat_id__messages_post",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewMessage"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chats/{chat_id}/regenerate": {
+   "post": {
+    "tags": [
+     "replies"
+    ],
+    "summary": "Replace the last reply with a new one",
+    "operationId": "regenerate_api_chats__chat_id__regenerate_post",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Again"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chats/{chat_id}/stream": {
+   "get": {
+    "tags": [
+     "replies"
+    ],
+    "summary": "Follow the reply that is being written",
+    "description": "The same events as when sending a message. 204 if no reply is being written.",
+    "operationId": "follow_api_chats__chat_id__stream_get",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chats/{chat_id}/stop": {
+   "post": {
+    "tags": [
+     "replies"
+    ],
+    "summary": "Stop the reply, keeping what has been written",
+    "operationId": "stop_api_chats__chat_id__stop_post",
+    "parameters": [
+     {
+      "name": "chat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Chat Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/files": {
+   "post": {
+    "tags": [
+     "attachments"
+    ],
+    "summary": "Upload an image or a video to attach to a message",
+    "operationId": "upload_api_files_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_api_files_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/files/{file_id}": {
+   "get": {
+    "tags": [
+     "attachments"
+    ],
+    "summary": "An attachment",
+    "operationId": "get_file_api_files__file_id__get",
+    "parameters": [
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "File Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/models": {
+   "get": {
+    "tags": [
+     "openai"
+    ],
+    "summary": "The configured model",
+    "operationId": "models_v1_models_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/chat/completions": {
+   "post": {
+    "tags": [
+     "openai"
+    ],
+    "summary": "OpenAI-compatible chat completions",
+    "description": "For other programs. Loads the model if needed and passes the request on to llama.cpp, so its own fields (`reasoning_effort`, `top_k`, ...) work too. Images go in as `image_url`: a link or a data URL. Not saved as a chat.",
+    "operationId": "completions_v1_chat_completions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatCompletion"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Again": {
+    "properties": {
+     "effort": {
+      "type": "string",
+      "enum": [
+       "off",
+       "low",
+       "high",
+       "xhigh"
+      ],
+      "title": "Effort",
+      "description": "How much the model thinks before it answers",
+      "default": "high"
+     },
+     "stream": {
+      "type": "boolean",
+      "title": "Stream",
+      "description": "Send the reply as it is written, as server-sent events. Off: the finished reply, as JSON",
+      "default": true
+     }
+    },
+    "type": "object",
+    "title": "Again"
+   },
+   "Body_upload_api_files_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "description": "JPEG, PNG, GIF, WebP, BMP, MP4, WebM, MOV or MKV"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_api_files_post"
+   },
+   "ChatCompletion": {
+    "properties": {
+     "messages": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Messages"
+     },
+     "stream": {
+      "type": "boolean",
+      "title": "Stream",
+      "default": false
+     },
+     "reasoning_effort": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reasoning Effort",
+      "description": "How much the model thinks: off, low, high or xhigh"
+     },
+     "max_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Tokens",
+      "description": "Longest reply, thinking included"
+     },
+     "temperature": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Temperature"
+     },
+     "top_p": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top P"
+     },
+     "top_k": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top K"
+     },
+     "presence_penalty": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Presence Penalty"
+     }
+    },
+    "additionalProperties": true,
+    "type": "object",
+    "required": [
+     "messages"
+    ],
+    "title": "ChatCompletion",
+    "description": "Passed on to llama.cpp as it is. Any other field it knows works too."
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "NewChat": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Title",
+      "description": "Empty: taken from the first message",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "NewChat"
+   },
+   "NewMessage": {
+    "properties": {
+     "effort": {
+      "type": "string",
+      "enum": [
+       "off",
+       "low",
+       "high",
+       "xhigh"
+      ],
+      "title": "Effort",
+      "description": "How much the model thinks before it answers",
+      "default": "high"
+     },
+     "stream": {
+      "type": "boolean",
+      "title": "Stream",
+      "description": "Send the reply as it is written, as server-sent events. Off: the finished reply, as JSON",
+      "default": true
+     },
+     "text": {
+      "type": "string",
+      "title": "Text",
+      "default": ""
+     },
+     "attachments": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 20,
+      "title": "Attachments",
+      "description": "Ids of files uploaded with POST /api/files",
+      "default": []
+     }
+    },
+    "type": "object",
+    "title": "NewMessage"
+   },
+   "Rename": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title"
+    ],
+    "title": "Rename"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  }
+ }
+}

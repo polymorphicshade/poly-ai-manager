@@ -3,7 +3,7 @@
 The API explorer reads an app's live document while the app is running and these copies while it is
 not, so run this after changing an app's API:
 
-    python scripts/snapshot_openapi.py [chatterbox qwen-tts qwen-image framepack]
+    python scripts/snapshot_openapi.py [chatterbox qwen-tts qwen-image qwen-chat framepack]
 
 Each app is imported with the Python of its own repo's .venv. No models are loaded.
 """
@@ -23,6 +23,7 @@ APPS = {
     "chatterbox": ("poly-chatterbox", "from poly_chatterbox.api.app import create_app; app = create_app()"),
     "qwen-tts": ("poly-qwen-tts", "from poly_tts.api.app import create_app; app = create_app()"),
     "qwen-image": ("poly-qwen-image", "from qwen_image.api import create_app; app = create_app()"),
+    "qwen-chat": ("poly-qwen-chat", "from poly_chat.app import create_app; app = create_app()"),
     # The API module only touches the queue and settings when a request arrives.
     "framepack": ("poly-framepack-studio", """
 import sys, types

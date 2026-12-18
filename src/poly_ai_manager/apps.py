@@ -21,7 +21,7 @@ def _info_status(body: dict) -> Status:
     return Status(loaded=[str(m) for m in body["backend"].get("loaded") or []])
 
 
-def _qwen_image_status(body: dict) -> Status:
+def _one_model_status(body: dict) -> Status:
     return Status(loaded=[body["loaded"]] if body.get("loaded") else [])
 
 
@@ -75,7 +75,7 @@ APPS = [
     App(
         id="qwen-image", name="Qwen Image", repo="poly-qwen-image", env="QWEN_IMAGE", default_port=7862, inner_port=7860, https_port=8448,
         description="Image generation, editing and composition",
-        status_path="/api/health", read_status=_qwen_image_status,
+        status_path="/api/health", read_status=_one_model_status,
         light=r"/api/(unload|(.+/)?download|controlnet/pose/render)",
     ),
     App(
@@ -84,6 +84,13 @@ APPS = [
         status_path="/api/health", read_status=_framepack_status,
         openapi_path="/api/openapi.json", api_prefix="/api", docs_path="/api/docs",
         light=r"/api/(unload|analyze|filters|loop|export|join)",
+    ),
+    App(
+        id="qwen-chat", name="Qwen Chat", repo="poly-qwen-chat", env="QWEN_CHAT", default_port=8002, inner_port=8000, https_port=8449,
+        description="Chat with Qwen4 about text, images and video",
+        status_path="/api/health", read_status=_one_model_status,
+        # A reply is streamed, so it outlasts its turn here; the app refuses to unload until it is done.
+        light=r"/api/(unload|files|chats|chats/[^/]+/stop)",
     ),
     App(
         id="webui", name="Stable Diffusion WebUI", repo="poly-stable-diffusion-webui", env="WEBUI", default_port=7860, inner_port=7860, https_port=8446,

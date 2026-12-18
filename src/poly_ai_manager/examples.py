@@ -51,6 +51,9 @@ SUGGESTIONS: dict[str, dict[str, dict[str, str]]] = {
         "model": {"path": "/api/upscale/models", "at": "models", "value": "name", "label": "label"},
         "job_id": {"path": "/api/jobs", "value": "id", "label": "kind"},
     },
+    "qwen-chat": {
+        "chat_id": {"path": "/api/chats", "at": "chats", "value": "id", "label": "title"},
+    },
     "framepack": {
         "job_id": {"path": "/api/jobs", "value": "id", "label": "kind"},
         "source_job": {"path": "/api/jobs", "value": "id", "label": "kind"},
@@ -359,6 +362,47 @@ _MODULE = {"label": "Preprocessor", "kind": "choice", "path": [*_UNIT, "module"]
            "suggest": {"path": "/controlnet/module_list", "at": "module_list"},
            "help": "Turns the control image into a control map; none if it already is one."}
 
+QWEN_CHAT: Groups = {
+    "Ask": {
+        "POST /v1/chat/completions": Op("Ask (OpenAI-compatible)", [
+            ex("Quick answer", messages=[{"role": "user", "content": "Why is the sky blue? Answer in two sentences."}], reasoning_effort="low"),
+            ex("Without thinking", messages=[{"role": "user", "content": "Translate to French: The weather is lovely today."}],
+               reasoning_effort="off", temperature=0.7, top_p=0.8, presence_penalty=1.5),
+            ex("With instructions", messages=[{"role": "system", "content": "You write prompts for an image generator. Answer with the prompt only."},
+                                              {"role": "user", "content": "A cosy bookshop on a rainy evening"}]),
+            ex("About an image", messages=[{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": "https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/pipeline-cat-chonk.jpeg"}},
+                {"type": "text", "text": "What is in this picture?"}]}]),
+        ]),
+        "GET /v1/models": Op("List models"),
+    },
+    "Chats": {
+        "GET /api/chats": Op("List chats"),
+        "POST /api/chats": Op("Start a chat", [ex("Untitled"), ex("With a title", title="Holiday plans")]),
+        "GET /api/chats/{chat_id}": Op("Read a chat", [ex("Read", chat_id=None)]),
+        "PATCH /api/chats/{chat_id}": Op("Rename a chat", [ex("Rename", chat_id=None, title="Holiday plans")]),
+        "DELETE /api/chats/{chat_id}": Op("Delete a chat", [ex("Delete", chat_id=None)]),
+    },
+    "Replies": {
+        "POST /api/chats/{chat_id}/messages": Op("Send a message", [
+            ex("Wait for the reply", chat_id=None, text="Suggest three day trips from Lisbon.", stream=False),
+            ex("Think harder", chat_id=None, text="How many times does the digit 7 appear in the numbers from 1 to 1000?", effort="xhigh", stream=False),
+            ex("As events", chat_id=None, text="Tell me a short story.", effort="off", stream=True),
+        ]),
+        "POST /api/chats/{chat_id}/regenerate": Op("Regenerate the last reply", [ex("Again", chat_id=None, stream=False)]),
+        "POST /api/chats/{chat_id}/stop": Op("Stop the reply", [ex("Stop", chat_id=None)]),
+        "GET /api/chats/{chat_id}/stream": Op("Follow the reply", [ex("Follow", chat_id=None)]),
+    },
+    "Attachments": {
+        "POST /api/files": Op("Upload an image or video", [ex("Upload", file=None)]),
+    },
+    "Model": {
+        "GET /api/health": Op("Health"),
+        "POST /api/load": Op("Load the model"),
+        "POST /api/unload": Op("Free the memory", [ex("If idle"), ex("After the running reply", wait=True)]),
+    },
+}
+
 WEBUI = [
     {
         "method": "POST", "path": "/sdapi/v1/txt2img", "title": "Text to image",
@@ -393,4 +437,5 @@ WEBUI = [
     },
 ]
 
-GROUPS: dict[str, Groups] = {"chatterbox": CHATTERBOX, "qwen-tts": QWEN_TTS, "qwen-image": QWEN_IMAGE, "framepack": FRAMEPACK}
+GROUPS: dict[str, Groups] = {"chatterbox": CHATTERBOX, "qwen-tts": QWEN_TTS, "qwen-image": QWEN_IMAGE, "framepack": FRAMEPACK,
+                              "qwen-chat": QWEN_CHAT}
