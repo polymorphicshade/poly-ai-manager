@@ -1,7 +1,7 @@
 [project]
 name = "poly-ai-manager"
 version = "0.1.0"
-description = "Run the poly-* AI apps on one GPU: one compose file, plus a hub to test their APIs and free their memory."
+description = "AI Manager: run your AI apps side by side on one GPU, test their APIs and free their memory."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

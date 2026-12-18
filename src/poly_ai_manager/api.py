@@ -105,7 +105,7 @@ def create_app(hub: Optional[Hub] = None, auth: Optional[str] = None, free_gpu: 
         await hub.close()
 
     app = FastAPI(title="AI Manager", version=__version__, lifespan=lifespan,
-                  description="Status, memory and one API for the poly-* AI apps. Every app's own API is under `/apps/<app>/`, "
+                  description="Status, memory and one API for your AI apps. Every app's own API is under `/apps/<app>/`, "
                               "e.g. `POST /apps/chatterbox/api/tts/turbo`.")
     app.state.hub = hub
 

@@ -13,7 +13,7 @@ from .apps import APPS
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="poly-ai-manager", description="One place to run, test and free the memory of the poly-* AI apps.")
+    parser = argparse.ArgumentParser(prog="poly-ai-manager", description="One place to run, test and free the memory of your AI apps.")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
