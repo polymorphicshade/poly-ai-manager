@@ -1,0 +1,32 @@
+# Added to docker-compose.yml by manage.py when .env has HTTPS=1: an nginx that serves the hub and
+# every app over HTTPS, one port each.
+
+services:
+  nginx:
+    build: ./docker/nginx
+    image: poly-ai-manager-nginx:local
+    restart: unless-stopped
+    depends_on:
+      - manager
+    ports:
+      - "${HTTPS_PORT:-8443}:8440"
+      - "${CHATTERBOX_HTTPS_PORT:-8444}:8441"
+      - "${QWEN_TTS_HTTPS_PORT:-8445}:8442"
+      - "${WEBUI_HTTPS_PORT:-8446}:8443"
+      - "${FRAMEPACK_HTTPS_PORT:-8447}:8444"
+      - "${QWEN_IMAGE_HTTPS_PORT:-8448}:8445"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # A self-signed certificate is generated here on first boot. Drop real fullchain.pem and
+      # privkey.pem in to use a CA-issued one instead.
+      - ./certs:/etc/nginx/certs
+    environment:
+      TLS_COMMON_NAME: ${TLS_COMMON_NAME:-localhost}
+      TLS_SAN: ${TLS_SAN:-DNS:localhost,IP:127.0.0.1}
+    networks: [hub]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsSk https://127.0.0.1:8440/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s

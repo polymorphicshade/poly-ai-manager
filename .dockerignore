@@ -13,3 +13,4 @@ certs
 .env.*
 Dockerfile
 docker-compose*.yml
+manage.py

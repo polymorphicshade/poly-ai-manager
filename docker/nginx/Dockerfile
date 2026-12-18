@@ -1,4 +1,4 @@
-# TLS front end for every app in docker-compose.yml.
+# TLS front end for the hub and every app.
 #
 # Stock nginx plus two things it doesn't ship: the openssl CLI (to mint the
 # self-signed cert on first boot) and curl (for the compose healthcheck).

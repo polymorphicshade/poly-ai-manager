@@ -6,6 +6,5 @@ __pycache__/
 /build/
 /dist/
 .env
-.env.bak
-# TLS certificates (generated on first boot with COMPOSE_PROFILES=https)
+# TLS certificates (generated on first boot with HTTPS=1)
 certs/

@@ -89,7 +89,7 @@ class Router(httpx.AsyncBaseTransport):
 class World:
     def __init__(self, **options):
         self.log: list[str] = []
-        apps = load_apps({"WEBUI_COMMANDLINE_ARGS": "--xformers --api-auth admin:changeme"})
+        apps = load_apps({"COMMANDLINE_ARGS": "--xformers --api-auth admin:changeme"})
         self.fakes = {app_id: FakeApp(app_id, self.log) for app_id in apps}
         self.ports = {app_id: app.port for app_id, app in apps.items()}
         self.transport = Router({self.ports[i]: fake for i, fake in self.fakes.items()})

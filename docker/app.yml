@@ -1,0 +1,15 @@
+# Added by manage.py to each app's own docker-compose.yml: puts the app on the hub's network, where
+# the hub finds it under its id (chatterbox, webui, ...).
+
+services:
+  app:
+    networks:
+      default: {}
+      hub:
+        aliases:
+          - ${HUB_ALIAS}
+
+networks:
+  hub:
+    name: poly-ai-manager
+    external: true  # created by this repo's docker-compose.yml

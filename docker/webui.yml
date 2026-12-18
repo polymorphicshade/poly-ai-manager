@@ -1,0 +1,7 @@
+# Added by manage.py for the webui only. Otherwise it would load a checkpoint, and take several GB of
+# VRAM, before anyone uses it. COMMANDLINE_ARGS is the one in the webui's own .env.
+
+services:
+  app:
+    environment:
+      COMMANDLINE_ARGS: --skip-load-model-at-start ${COMMANDLINE_ARGS:-}

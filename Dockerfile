@@ -1,6 +1,6 @@
 # poly-ai-manager: the hub's web UI + REST API. No models and no PyTorch, so it is small.
 #
-# docker-compose.yml runs it together with the apps it manages. The GPU is only passed in for
+# manage.py runs it together with the apps it manages. The GPU is only passed in for
 # nvidia-smi, to show how full it is.
 
 ARG PYTHON_VERSION=3.12
@@ -31,7 +31,8 @@ RUN useradd --create-home --uid 1000 app
 COPY --from=build /opt/venv /opt/venv
 
 ENV PATH=/opt/venv/bin:$PATH \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    MANAGER_IN_DOCKER=1
 
 USER app
 WORKDIR /home/app

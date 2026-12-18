@@ -98,9 +98,15 @@ def test_catalog_endpoint(world, client):
 
 def test_load_apps():
     apps = load_apps({"CHATTERBOX_URL": "http://chatterbox:8000/", "CHATTERBOX_PORT": "9000", "CHATTERBOX_HTTPS_PORT": "9443", "QWEN_TTS_PORT": "",
-                      "WEBUI_COMMANDLINE_ARGS": "--gradio-auth a:b --api-auth=me:p:w,other:x"})
+                      "COMMANDLINE_ARGS": "--gradio-auth a:b --api-auth=me:p:w,other:x"})
     assert apps["chatterbox"].url == "http://chatterbox:8000" and apps["chatterbox"].port == 9000 and apps["chatterbox"].https_port == 9443
-    assert apps["qwen-tts"].url == "http://127.0.0.1:8001" and apps["qwen-tts"].https_port is None
+    assert apps["qwen-tts"].url == "http://127.0.0.1:8001" and apps["qwen-tts"].https_port == 8445
     assert apps["webui"].auth == ("me", "p:w")
     assert "p:w" not in repr(apps["webui"])
-    assert load_apps({"WEBUI_COMMANDLINE_ARGS": "--xformers --api-auth"})["webui"].auth is None
+    assert load_apps({"COMMANDLINE_ARGS": "--xformers --api-auth"})["webui"].auth is None
+
+
+def test_addresses_in_docker():
+    apps = load_apps({"MANAGER_IN_DOCKER": "1", "QWEN_TTS_PORT": "9001", "WEBUI_URL": "http://elsewhere:1"})
+    assert apps["qwen-tts"].url == "http://qwen-tts:8000" and apps["qwen-tts"].port == 9001
+    assert apps["framepack"].url == "http://framepack:7860" and apps["webui"].url == "http://elsewhere:1"

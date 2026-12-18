@@ -1,26 +1,7 @@
-# Every poly-* app on one machine with one NVIDIA GPU, plus the AI Manager hub.
+# The hub. The apps run from their own repos' compose files; this starts everything together:
 #
-#   python3 combine-env.py    # or: cp .env.example .env
-#   docker compose up -d --build
-#   http://<host>:8080        (the hub; it links to each app's own UI)
-#
-# The apps are built from the repos next to this one. To run only some of them, name them:
-#   docker compose up -d --build manager chatterbox webui
-#
-# Stop an app's own compose stack (docker compose down in its repo) before running it from here:
-# both use the same volumes and, with the default settings, some of the same ports.
-#
-# HTTPS: set COMPOSE_PROFILES=https in .env, which adds the nginx service below.
-
-name: poly-ai-manager
-
-x-gpu: &gpu
-  resources:
-    reservations:
-      devices:
-        - driver: nvidia
-          count: all
-          capabilities: [gpu]
+#   python3 manage.py up
+#   http://<host>:8080
 
 services:
   manager:
@@ -28,170 +9,21 @@ services:
     image: poly-ai-manager:latest
     restart: unless-stopped
     ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:${MANAGER_PORT:-8080}:8080"
-    environment:
-      MANAGER_AUTH: ${MANAGER_AUTH:-}
-      MANAGER_FREE_GPU: ${MANAGER_FREE_GPU:-1}
-      # Where the hub reaches each app, and the host ports its links point at.
-      CHATTERBOX_URL: http://chatterbox:8000
-      CHATTERBOX_PORT: ${CHATTERBOX_PORT:-8000}
-      CHATTERBOX_HTTPS_PORT: ${CHATTERBOX_HTTPS_PORT:-8444}
-      QWEN_TTS_URL: http://qwen-tts:8000
-      QWEN_TTS_PORT: ${QWEN_TTS_PORT:-8001}
-      QWEN_TTS_HTTPS_PORT: ${QWEN_TTS_HTTPS_PORT:-8445}
-      WEBUI_URL: http://webui:7860
-      WEBUI_PORT: ${WEBUI_PORT:-7860}
-      WEBUI_HTTPS_PORT: ${WEBUI_HTTPS_PORT:-8446}
-      FRAMEPACK_URL: http://framepack:7860
-      FRAMEPACK_PORT: ${FRAMEPACK_PORT:-7861}
-      FRAMEPACK_HTTPS_PORT: ${FRAMEPACK_HTTPS_PORT:-8447}
-      QWEN_IMAGE_URL: http://qwen-image:7860
-      QWEN_IMAGE_PORT: ${QWEN_IMAGE_PORT:-7862}
-      QWEN_IMAGE_HTTPS_PORT: ${QWEN_IMAGE_HTTPS_PORT:-8448}
-      # The hub takes the webui's API username and password (--api-auth) from here.
-      WEBUI_COMMANDLINE_ARGS: ${WEBUI_COMMANDLINE_ARGS:-}
+      - "${PORT:-8080}:8080"
+    env_file:
+      - path: ../poly-stable-diffusion-webui/.env  # for the webui's API password (--api-auth)
+        required: false
+      - path: .env
+        required: false
+    networks: [hub]
     deploy:
       resources:
         reservations:
           devices:
-            # Only nvidia-smi, to read how full the GPU is. The hub runs nothing on it.
             - driver: nvidia
               count: all
-              capabilities: [gpu, utility]
+              capabilities: [gpu, utility]  # only for nvidia-smi, to read how full the GPU is
 
-  chatterbox:
-    build: ../poly-chatterbox
-    image: poly-chatterbox:latest
-    restart: unless-stopped
-    ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:${CHATTERBOX_PORT:-8000}:8000"
-    environment:
-      POLY_CHATTERBOX_SERVE_ARGS: ${POLY_CHATTERBOX_SERVE_ARGS:-}
-      POLY_CHATTERBOX_MAX_LOADED_MODELS: ${POLY_CHATTERBOX_MAX_LOADED_MODELS:-3}
-      POLY_CHATTERBOX_MULTILINGUAL_VERSION: ${POLY_CHATTERBOX_MULTILINGUAL_VERSION:-v3}
-      POLY_CHATTERBOX_MAX_CHUNK_CHARS: ${POLY_CHATTERBOX_MAX_CHUNK_CHARS:-300}
-      HF_TOKEN: ${HF_TOKEN:-}
-    volumes:
-      - chatterbox-models:/data/cache
-      - chatterbox-library:/data/library
-      # Saved prompts: the volume below, or a host folder (see .env.example).
-      - ${CHATTERBOX_PROMPTS_DIR:-chatterbox-prompts}:/data/prompts
-    deploy: *gpu
-
-  qwen-tts:
-    build: ../poly-qwen-tts
-    image: poly-qwen-tts:latest
-    restart: unless-stopped
-    ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:${QWEN_TTS_PORT:-8001}:8000"
-    environment:
-      POLY_TTS_SERVE_ARGS: ${POLY_TTS_SERVE_ARGS:-}
-      POLY_TTS_MAX_LOADED_MODELS: ${POLY_TTS_MAX_LOADED_MODELS:-3}
-      POLY_TTS_AUTO_TRANSCRIBE: ${POLY_TTS_AUTO_TRANSCRIBE:-1}
-      POLY_TTS_VC: ${POLY_TTS_VC:-auto}
-      HF_TOKEN: ${HF_TOKEN:-}
-    volumes:
-      - qwen-tts-models:/data/cache
-      - qwen-tts-library:/data/library
-    deploy: *gpu
-
-  webui:
-    build: ../poly-stable-diffusion-webui
-    image: poly-stable-diffusion-webui:latest
-    restart: unless-stopped
-    ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:${WEBUI_PORT:-7860}:7860"
-    environment:
-      # Without --skip-load-model-at-start it would take several GB of VRAM before anyone uses it.
-      COMMANDLINE_ARGS: --skip-load-model-at-start ${WEBUI_COMMANDLINE_ARGS:-}
-      HF_TOKEN: ${HF_TOKEN:-}
-    volumes:
-      - webui-data:/data
-      - webui-models:/data/models
-      - webui-outputs:/data/outputs
-      - webui-venv:/opt/venv
-    deploy: *gpu
-
-  framepack:
-    build:
-      context: ../poly-framepack-studio
-      args:
-        ATTENTION: ${FRAMEPACK_ATTENTION:-flash}
-        TORCH_CUDA_ARCH_LIST: ${FRAMEPACK_TORCH_CUDA_ARCH_LIST:-8.0;8.6;8.9;9.0;12.0}
-        MAX_JOBS: ${FRAMEPACK_MAX_JOBS:-1}
-        NVCC_THREADS: ${FRAMEPACK_NVCC_THREADS:-2}
-    image: poly-framepack-studio:latest
-    restart: unless-stopped
-    ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:${FRAMEPACK_PORT:-7861}:7860"
-    environment:
-      FRAMEPACK_SERVE_ARGS: ${FRAMEPACK_SERVE_ARGS:-}
-      FRAMEPACK_OFFLINE: ${FRAMEPACK_OFFLINE:-auto}
-      HF_TOKEN: ${HF_TOKEN:-}
-    volumes:
-      - framepack-state:/data
-      - framepack-models:/data/cache
-      - framepack-outputs:/data/outputs
-      - ${FRAMEPACK_LORAS_DIR:-../poly-framepack-studio/loras}:/data/loras
-    deploy: *gpu
-
-  qwen-image:
-    build: ../poly-qwen-image
-    image: poly-qwen-image:latest
-    restart: unless-stopped
-    ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:${QWEN_IMAGE_PORT:-7862}:7860"
-    environment:
-      QWEN_IMAGE_VARIANT: ${QWEN_IMAGE_VARIANT:-gguf-q4_k_m}
-      QWEN_IMAGE_SERVE_ARGS: ${QWEN_IMAGE_SERVE_ARGS:-}
-      HF_TOKEN: ${HF_TOKEN:-}
-    volumes:
-      - qwen-image-models:/data/cache
-      - qwen-image-outputs:/data/outputs
-    deploy: *gpu
-
-  # TLS front end for the hub and every app, one port each. Only started with COMPOSE_PROFILES=https.
-  nginx:
-    profiles: [https]
-    build: ./docker/nginx
-    image: poly-ai-manager-nginx:local
-    restart: unless-stopped
-    ports:
-      - "${MANAGER_HTTPS_PORT:-8443}:8440"
-      - "${CHATTERBOX_HTTPS_PORT:-8444}:8441"
-      - "${QWEN_TTS_HTTPS_PORT:-8445}:8442"
-      - "${WEBUI_HTTPS_PORT:-8446}:8443"
-      - "${FRAMEPACK_HTTPS_PORT:-8447}:8444"
-      - "${QWEN_IMAGE_HTTPS_PORT:-8448}:8445"
-    volumes:
-      - ./docker/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      # A self-signed certificate is generated here on first boot. Drop real fullchain.pem and
-      # privkey.pem in to use a CA-issued one instead.
-      - ./certs:/etc/nginx/certs
-    environment:
-      TLS_COMMON_NAME: ${TLS_COMMON_NAME:-localhost}
-      TLS_SAN: ${TLS_SAN:-DNS:localhost,IP:127.0.0.1}
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsSk https://127.0.0.1:8440/api/health >/dev/null || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
-
-# The names the repos' own stacks give their volumes, so weights, voices and outputs you already have
-# are used here too. Compose may warn that a volume "was created for project ..."; that is harmless.
-volumes:
-  chatterbox-models: { name: poly-chatterbox_models }
-  chatterbox-library: { name: poly-chatterbox_library }
-  chatterbox-prompts: { name: poly-chatterbox_prompts }
-  qwen-tts-models: { name: poly-qwen-tts_models }
-  qwen-tts-library: { name: poly-qwen-tts_library }
-  webui-data: { name: poly-stable-diffusion-webui_data }
-  webui-models: { name: poly-stable-diffusion-webui_models }
-  webui-outputs: { name: poly-stable-diffusion-webui_outputs }
-  webui-venv: { name: poly-stable-diffusion-webui_venv }
-  framepack-state: { name: poly-framepack-studio_state }
-  framepack-models: { name: poly-framepack-studio_models }
-  framepack-outputs: { name: poly-framepack-studio_outputs }
-  qwen-image-models: { name: poly-qwen-image_models }
-  qwen-image-outputs: { name: poly-qwen-image_outputs }
+networks:
+  hub:
+    name: poly-ai-manager

@@ -42,7 +42,9 @@ class App:
     description: str
     repo: str
     env: str                    # prefix of its settings: <env>_URL, <env>_PORT, <env>_HTTPS_PORT
-    default_port: int
+    default_port: int           # on the host; inner_port is the one inside its container
+    inner_port: int
+    https_port: int
     status_path: str            # a cheap GET whose body says what is loaded
     read_status: Callable[[dict], Status]
     openapi_path: Optional[str] = "/openapi.json"   # None: only the hand-written examples are shown
@@ -53,7 +55,6 @@ class App:
     # Filled in by load_apps()
     url: str = ""
     port: int = 0
-    https_port: Optional[int] = None
     auth: Optional[tuple[str, str]] = field(default=None, repr=False)
 
     def needs_gpu(self, method: str, path: str) -> bool:
@@ -62,30 +63,30 @@ class App:
 
 APPS = [
     App(
-        id="chatterbox", name="Chatterbox", repo="poly-chatterbox", env="CHATTERBOX", default_port=8000,
+        id="chatterbox", name="Chatterbox", repo="poly-chatterbox", env="CHATTERBOX", default_port=8000, inner_port=8000, https_port=8444,
         description="Text to speech, voice cloning and voice conversion",
         status_path="/api/info", read_status=_info_status, light=r"/api/(unload|prompts)",
     ),
     App(
-        id="qwen-tts", name="Qwen3-TTS", repo="poly-qwen-tts", env="QWEN_TTS", default_port=8001,
+        id="qwen-tts", name="Qwen3-TTS", repo="poly-qwen-tts", env="QWEN_TTS", default_port=8001, inner_port=8000, https_port=8445,
         description="Voice design, emotion control and voice cloning",
         status_path="/api/info", read_status=_info_status,
     ),
     App(
-        id="qwen-image", name="Qwen Image", repo="poly-qwen-image", env="QWEN_IMAGE", default_port=7862,
+        id="qwen-image", name="Qwen Image", repo="poly-qwen-image", env="QWEN_IMAGE", default_port=7862, inner_port=7860, https_port=8448,
         description="Image generation, editing and composition",
         status_path="/api/health", read_status=_qwen_image_status,
         light=r"/api/(unload|(.+/)?download|controlnet/pose/render)",
     ),
     App(
-        id="framepack", name="FramePack Studio", repo="poly-framepack-studio", env="FRAMEPACK", default_port=7861,
+        id="framepack", name="FramePack Studio", repo="poly-framepack-studio", env="FRAMEPACK", default_port=7861, inner_port=7860, https_port=8447,
         description="Image to video, video extension and post-processing",
         status_path="/api/health", read_status=_framepack_status,
         openapi_path="/api/openapi.json", api_prefix="/api", docs_path="/api/docs",
         light=r"/api/(unload|analyze|filters|loop|export|join)",
     ),
     App(
-        id="webui", name="Stable Diffusion WebUI", repo="poly-stable-diffusion-webui", env="WEBUI", default_port=7860,
+        id="webui", name="Stable Diffusion WebUI", repo="poly-stable-diffusion-webui", env="WEBUI", default_port=7860, inner_port=7860, https_port=8446,
         description="Stable Diffusion text to image and image to image, with ControlNet",
         status_path="/sdapi/v1/memory", read_status=_webui_status, openapi_path=None,
         light=r"/(api/unload|sdapi/v1/(unload-.+|interrupt|skip|png-info|refresh-.+|server-.+))",
@@ -112,20 +113,25 @@ def _api_auth(flags: str) -> Optional[tuple[str, str]]:
 
 
 def load_apps(env: Mapping[str, str] = os.environ) -> dict[str, App]:
-    """The apps with their addresses from the environment. Blank variables count as unset."""
+    """The apps with their addresses from the environment. Blank variables count as unset.
+
+    In Docker (MANAGER_IN_DOCKER) the hub reaches each app by its id, on the network manage.py puts
+    them on; otherwise on this machine. <env>_URL overrides either.
+    """
     from dataclasses import replace
 
     def get(name: str) -> str:
         return (env.get(name) or "").strip()
 
+    in_docker = bool(get("MANAGER_IN_DOCKER"))
     apps = {}
     for app in APPS:
         port = int(get(f"{app.env}_PORT") or app.default_port)
-        https = get(f"{app.env}_HTTPS_PORT")
+        address = f"http://{app.id}:{app.inner_port}" if in_docker else f"http://127.0.0.1:{port}"
         apps[app.id] = replace(
-            app, port=port, https_port=int(https) if https else None,
-            url=(get(f"{app.env}_URL") or f"http://127.0.0.1:{port}").rstrip("/"),
-            auth=_api_auth(get("WEBUI_COMMANDLINE_ARGS")) if app.id == "webui" else None,
+            app, port=port, https_port=int(get(f"{app.env}_HTTPS_PORT") or app.https_port),
+            url=(get(f"{app.env}_URL") or address).rstrip("/"),
+            auth=_api_auth(get("COMMANDLINE_ARGS")) if app.id == "webui" else None,
         )
     return apps
 

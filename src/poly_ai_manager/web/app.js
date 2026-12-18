@@ -112,7 +112,7 @@ function renderStatus() {
 const cards = {}; // app id -> its elements, kept so a refresh doesn't disturb focus or messages
 
 function appUrl(app) {
-  const secure = location.protocol === "https:" && app.https_port;
+  const secure = location.protocol === "https:";
   return `${secure ? "https" : "http"}://${location.hostname}:${secure ? app.https_port : app.port}/`;
 }
 

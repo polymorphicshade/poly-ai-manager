@@ -1,7 +1,8 @@
-"""docker-compose.yml, .env.example and nginx.conf agree with each other and with the apps' own repos."""
+"""manage.py and the compose files agree with each other and with the apps' own repos. No Docker needed."""
 
 import importlib.util
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -10,114 +11,122 @@ import yaml
 from poly_ai_manager.apps import APPS
 
 ROOT = Path(__file__).resolve().parent.parent
-TEXT = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-COMPOSE = yaml.safe_load(TEXT)
-APP_SERVICES = {a.id: a for a in APPS}
 
-spec = importlib.util.spec_from_file_location("combine_env", ROOT / "combine-env.py")
-combine_env = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(combine_env)
-
-VARIABLE = re.compile(r"\$\{(\w+)(?::-([^}]*))?\}")
-EXAMPLE = combine_env.read_env(ROOT / ".env.example")
+spec = importlib.util.spec_from_file_location("manage", ROOT / "manage.py")
+manage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(manage)
 
 
-def test_every_app_has_a_service_and_a_free_port():
-    assert set(COMPOSE["services"]) == {"manager", "nginx", *APP_SERVICES}
-    ports = [p.split(":-")[-1].split("}")[0] for s in COMPOSE["services"].values() for p in s["ports"]]
-    assert len(ports) == len(set(ports)) == 12
-    hub_env = COMPOSE["services"]["manager"]["environment"]
-    for app_id, app in APP_SERVICES.items():
-        service = COMPOSE["services"][app_id]
-        assert f"{app.env}_PORT:-{app.default_port}" in service["ports"][0]
-        inside = service["ports"][0].rsplit(":", 1)[1]
-        assert hub_env[f"{app.env}_URL"] == f"http://{app_id}:{inside}"
-        assert str(app.default_port) in hub_env[f"{app.env}_PORT"]
+def load(path):
+    return yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
 
 
-def test_env_example_documents_every_variable_with_its_default():
-    used = {}
-    for name, default in VARIABLE.findall(TEXT):
-        assert used.setdefault(name, default) == default, f"{name} has two defaults"
-    documented = set(EXAMPLE) | {"COMPOSE_PROFILES"}
-    assert set(used) | {"COMPOSE_PROFILES"} == documented
-    for name, default in used.items():
-        if name != "WEBUI_COMMANDLINE_ARGS":  # passwords belong in .env only
-            assert EXAMPLE[name] == default, name
+@pytest.fixture()
+def repos(tmp_path, monkeypatch):
+    """A folder of repos with compose files, and a docker that only writes down what it is asked."""
+    root = tmp_path / "poly-ai-manager"
+    (root / "docker").mkdir(parents=True)
+    for name in ("app.yml", "webui.yml"):
+        (root / "docker" / name).write_text("")
+    for repo in [a.repo for a in APPS] + ["poly-wan"]:
+        (tmp_path / repo).mkdir()
+        (tmp_path / repo / "docker-compose.yml").write_text("")
+    calls, broken = [], set()
+
+    def fake(command, cwd, env):
+        calls.append((Path(cwd).name, command, env))
+        return subprocess.CompletedProcess(command, 1 if Path(cwd).name in broken else 0)
+
+    monkeypatch.setattr(manage, "ROOT", root)
+    monkeypatch.setattr(manage, "plan", lambda settings, plan=manage.plan: plan(settings, root))
+    monkeypatch.setattr(manage.subprocess, "run", fake)
+    return root, calls, broken
 
 
-def test_nginx_ports_match():
+def test_up_runs_each_repos_own_compose_file(repos):
+    root, calls, _ = repos
+    assert manage.main(["up"]) == 0
+    assert [c[0] for c in calls] == ["poly-ai-manager", *(a.repo for a in APPS)]  # the hub's network first, and no poly-wan
+    ports = [env["PORT"] for _, _, env in calls]
+    assert len(set(ports)) == 6 and ports[0] == "8080"
+    _, command, env = calls[-1]
+    assert command == ["docker", "compose", "-f", "docker-compose.yml", "-f", str(root / "docker/app.yml"),
+                       "-f", str(root / "docker/webui.yml"), "up", "-d", "--build"]
+    assert env["HUB_ALIAS"] == "webui" and env["PORT"] == "7860" and "PATH" in {k.upper() for k in env}
+
+
+def test_choosing_apps_and_order(repos):
+    _, calls, _ = repos
+    manage.main(["up", "qwen-tts"])
+    assert [c[0] for c in calls] == ["poly-ai-manager", "poly-qwen-tts"]
+    calls.clear()
+    manage.main(["stop", "qwen-tts"])
+    assert [c[0] for c in calls] == ["poly-qwen-tts"]
+    calls.clear()
+    manage.main(["down"])
+    assert calls[-1][0] == "poly-ai-manager" and len(calls) == 6 and calls[-1][1][-1] == "down"
+    for bad in (["up", "poly-wan"], ["logs"], ["logs", "nope"]):
+        with pytest.raises(SystemExit):
+            manage.main(bad)
+
+
+def test_settings(repos):
+    root, calls, _ = repos
+    (root / ".env").write_text("PORT=9000  # mine\nCHATTERBOX_PORT='9001'\nWEBUI_PORT=\nHTTPS=1\n")
+    manage.main(["up"])
+    ports = {folder: env["PORT"] for folder, _, env in calls}
+    assert ports["poly-ai-manager"] == "127.0.0.1:9000" and ports["poly-chatterbox"] == "127.0.0.1:9001"
+    assert ports["poly-stable-diffusion-webui"] == "127.0.0.1:7860"
+    assert calls[0][1][2:6] == ["-f", "docker-compose.yml", "-f", "docker-compose.https.yml"]
+    (root / ".env").write_text("CHATTERBOX_PORT=7860\n")
+    with pytest.raises(SystemExit, match="both use port 7860"):
+        manage.main(["up"])
+
+
+def test_failures_and_missing_repos(repos, capsys):
+    root, calls, broken = repos
+    broken.add("poly-chatterbox")
+    (root.parent / "poly-qwen-tts" / "docker-compose.yml").unlink()
+    assert manage.main(["up"]) == 1
+    assert calls[-1][0] == "poly-stable-diffusion-webui"  # the others still start
+    err = capsys.readouterr().err
+    assert "Failed: chatterbox" in err and "qwen-tts: no docker-compose.yml" in err
+    calls.clear()
+    broken.add("poly-ai-manager")
+    assert manage.main(["up"]) == 1 and len(calls) == 1
+
+
+def test_hub_compose_files():
+    hub, https, app = load("docker-compose.yml"), load("docker-compose.https.yml"), load("docker/app.yml")
+    assert hub["networks"]["hub"]["name"] == app["networks"]["hub"]["name"]
     nginx = (ROOT / "docker/nginx/nginx.conf").read_text(encoding="utf-8")
     upstreams = dict(re.findall(r"^    (\d+) ([\w-]+:\d+);", nginx, re.M))
     assert set(re.findall(r"listen (\d+) ssl", nginx)) == set(upstreams)
-    published = {p.rsplit(":", 1)[1]: p for p in COMPOSE["services"]["nginx"]["ports"]}
-    assert set(published) == set(upstreams)
-    for inside, target in upstreams.items():
-        name, port = target.split(":")
-        env = "MANAGER" if name == "manager" else APP_SERVICES[name].env
-        assert f"{env}_HTTPS_PORT" in published[inside]
-        assert COMPOSE["services"][name]["ports"][0].endswith(f":{port}")
+    published = {inside: (name, default) for name, default, inside in
+                 (re.fullmatch(r"\$\{(\w+):-(\d+)\}:(\d+)", p).groups() for p in https["services"]["nginx"]["ports"])}
+    expected = {f"{a.id}:{a.inner_port}": (f"{a.env}_HTTPS_PORT", str(a.https_port)) for a in APPS} | {"manager:8080": ("HTTPS_PORT", "8443")}
+    assert {upstreams[inside]: what for inside, what in published.items()} == expected
+
+
+def test_env_example_has_the_defaults():
+    example = manage.read_env(ROOT / ".env.example")
+    ports = {f"{a.env}_PORT": str(a.default_port) for a in APPS} | {f"{a.env}_HTTPS_PORT": str(a.https_port) for a in APPS}
+    assert ports.items() <= example.items()
+    used = {}
+    for path in ("docker-compose.yml", "docker-compose.https.yml"):
+        used |= dict(re.findall(r"\$\{(\w+):-([^}]*)\}", (ROOT / path).read_text(encoding="utf-8")))
+    assert used.items() <= example.items()
+    assert set(example) == set(used) | set(ports) | {"HTTPS", "MANAGER_AUTH", "MANAGER_FREE_GPU"}
 
 
 @pytest.mark.parametrize("app", APPS, ids=lambda a: a.id)
-def test_service_matches_the_apps_own_compose_file(app):
+def test_the_apps_compose_file_fits(app):
+    """What manage.py relies on: a service called app, whose host port is PORT."""
     path = ROOT.parent / app.repo / "docker-compose.yml"
     if not path.exists():
         pytest.skip(f"{app.repo} is not checked out next to this repo")
-    theirs = yaml.safe_load(path.read_text(encoding="utf-8"))
-    own, ours = theirs["services"]["app"], COMPOSE["services"][app.id]
-    assert ours["image"] == own["image"] and ours["deploy"] == own["deploy"]
-    assert set(ours["environment"]) == set(own["environment"])
-    if isinstance(own["build"], dict):
-        assert set(ours["build"]["args"]) == set(own["build"]["args"])
-    assert ours["ports"][0].rsplit(":", 1)[1] == own["ports"][0].rsplit(":", 1)[1]
-
-    def mounts(compose, service, project=None):
-        found = {}
-        for mount in service["volumes"]:
-            source, target = mount.rsplit(":", 1)
-            source = VARIABLE.sub(lambda m: m[2], source)
-            if source in compose["volumes"]:
-                source = f"{project}_{source}" if project else compose["volumes"][source]["name"]
-            elif project:  # a folder, relative to the app's repo
-                source = f"../{project}/{source.removeprefix('./')}"
-            found[target] = source
-        return found
-
-    assert mounts(COMPOSE, ours) == mounts(theirs, own, project=app.repo)
-
-
-def test_combine_env(tmp_path):
-    root = tmp_path / "poly-ai-manager"
-    root.mkdir()
-    (root / ".env.example").write_text((ROOT / ".env.example").read_text(encoding="utf-8"), encoding="utf-8")
-    envs = {
-        "poly-chatterbox": "PORT=9000\nHF_TOKEN=hf_one\nPOLY_CHATTERBOX_SERVE_ARGS=--preload\nPROMPTS_DIR=prompts\n",
-        "poly-stable-diffusion-webui": "COMMANDLINE_ARGS=--xformers --api-auth me:pw # mine\nHF_TOKEN=hf_two\n",
-        "poly-framepack-studio": "# a comment\nLORAS_DIR=./loras\nATTENTION=sage\nEXTRA=1\n",
-        "poly-qwen-image": "QWEN_IMAGE_VARIANT='gguf-q8_0'\nHF_TOKEN=\n",
-    }
-    for repo, text in envs.items():
-        (tmp_path / repo).mkdir()
-        (tmp_path / repo / ".env").write_text(text, encoding="utf-8")
-    text, notes = combine_env.combine(root)
-    (root / ".env").write_text(text, encoding="utf-8")
-    got = combine_env.read_env(root / ".env")
-    assert set(got) == set(EXAMPLE)
-    assert got["HF_TOKEN"] == "hf_one" and got["CHATTERBOX_PORT"] == "8000"
-    assert got["WEBUI_COMMANDLINE_ARGS"] == "--xformers --api-auth me:pw # mine"
-    assert got["CHATTERBOX_PROMPTS_DIR"] == "chatterbox-prompts"
-    assert got["FRAMEPACK_LORAS_DIR"] == "../poly-framepack-studio/loras" and got["FRAMEPACK_ATTENTION"] == "sage"
-    assert got["QWEN_IMAGE_VARIANT"] == "'gguf-q8_0'"
-    notes = "\n".join(notes)
-    assert "hf_" not in notes and "pw" not in notes  # nothing secret is printed
-    assert "HF_TOKEN differs" in notes and "EXTRA is not used" in notes and "poly-qwen-tts: no .env" in notes and "--preload" in notes
-    assert combine_env.move_folder("poly-framepack-studio", "/srv/loras") == "/srv/loras"
-
-
-def test_combine_env_knows_every_setting_of_the_repos():
-    for repo, names in combine_env.REPOS.items():
-        path = ROOT.parent / repo / ".env.example"
-        if path.exists():
-            assert set(combine_env.read_env(path)) == set(names) | {"HF_TOKEN", "PORT"}
-        assert set(names.values()) <= set(EXAMPLE)
+    service = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]["app"]
+    (port,) = service["ports"]
+    assert re.fullmatch(r"\$\{PORT:-\d+\}:" + str(app.inner_port), port)
+    if app.id == "webui":
+        assert service["environment"]["COMMANDLINE_ARGS"] == "${COMMANDLINE_ARGS:-}"

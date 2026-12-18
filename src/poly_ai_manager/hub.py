@@ -64,7 +64,7 @@ class Hub:
             return row
         if r.status_code == 401:
             return row | {"state": "error", "error": "It rejected the username and password. "
-                                                     "Is --api-auth in WEBUI_COMMANDLINE_ARGS the one it was started with?"}
+                                                     "Has --api-auth in its .env changed since it, or the hub, was started?"}
         try:
             r.raise_for_status()
             status = app.read_status(r.json())
