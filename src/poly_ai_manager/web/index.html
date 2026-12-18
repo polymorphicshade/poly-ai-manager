@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Manager</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%235b4bdb%22/%3E%3Cpath d=%22M4 4h3v3H4zM9 4h3v3H9zM4 9h3v3H4zM9 9h3v3H9z%22 fill=%22white%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">AI <span>Manager</span></div>
+    <div id="status" class="status" title="GPU memory, all programs included">connecting…</div>
+    <a class="docs-link" href="/docs" target="_blank" rel="noopener">Hub API docs</a>
+    <button type="button" id="unload-all" class="btn" title="Free the GPU memory of every app. Models load again when next used.">Clear all memory</button>
+  </header>
+
+  <nav class="tabbar">
+    <div class="tabs" role="tablist">
+      <a class="tab" role="tab" href="#/apps" data-page="apps">Apps and memory</a>
+      <a class="tab" role="tab" href="#/api" data-page="api">API explorer</a>
+    </div>
+  </nav>
+
+  <main>
+    <section id="page-apps" role="tabpanel" hidden>
+      <div id="gpus"></div>
+      <div id="apps" class="cards"></div>
+    </section>
+
+    <section id="page-api" role="tabpanel" hidden>
+      <div id="app-picker" class="modes" role="radiogroup" aria-label="App"></div>
+      <p id="app-hint" class="mode-hint"></p>
+      <div class="explorer">
+        <nav class="endpoints panel" aria-label="Endpoints">
+          <input type="search" id="filter" placeholder="Filter endpoints" aria-label="Filter endpoints">
+          <div id="endpoint-list"></div>
+        </nav>
+        <form id="request" class="panel" autocomplete="off"></form>
+        <div class="results panel">
+          <div class="results-head">
+            <h2>Responses</h2>
+            <button type="button" id="clear-results" class="link">Clear</button>
+          </div>
+          <div id="results"><p class="empty">Responses appear here.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

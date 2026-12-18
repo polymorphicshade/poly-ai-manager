@@ -1,0 +1,15 @@
+.git
+.venv
+.pytest_cache
+**/__pycache__
+*.egg-info
+build
+dist
+tests
+scripts
+docker
+certs
+.env
+.env.*
+Dockerfile
+docker-compose*.yml

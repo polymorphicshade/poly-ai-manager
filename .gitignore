@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+/build/
+/dist/
+.env
+.env.bak
+# TLS certificates (generated on first boot with COMPOSE_PROFILES=https)
+certs/
