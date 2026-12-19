@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Qwen Chat",
-  "description": "Chat with Qwen4-35B-A3B and similar models. `/api/chats` keeps the history; `/v1/chat/completions` is OpenAI-compatible and keeps nothing.",
+  "description": "Chat with Qwen4-35B-A3B and similar models. `/api/chats` keeps the history; `/v1/chat/completions` (like OpenAI's API) and `/v1/messages` (like Anthropic's, for Claude Code) keep nothing.",
   "version": "0.1.0"
  },
  "paths": {
@@ -916,6 +916,7 @@
      "openai"
     ],
     "summary": "The configured model",
+    "description": "In OpenAI's and Anthropic's format at once.",
     "operationId": "models_v1_models_get",
     "responses": {
      "200": {
@@ -942,6 +943,86 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/ChatCompletion"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/messages": {
+   "post": {
+    "tags": [
+     "anthropic"
+    ],
+    "summary": "Anthropic-compatible messages",
+    "description": "For Claude Code and other programs made for Claude. Loads the model if needed. Tools are run by the caller, as with Anthropic's API. Of those that Anthropic's servers run, `web_search` works, through SearXNG. Not saved as a chat.",
+    "operationId": "messages_v1_messages_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewClaudeMessage"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/messages/count_tokens": {
+   "post": {
+    "tags": [
+     "anthropic"
+    ],
+    "summary": "How many tokens a message request has",
+    "description": "Loads the model if needed, because only the model can tell.",
+    "operationId": "count_tokens_v1_messages_count_tokens_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Message"
        }
       }
      },
@@ -1169,6 +1250,90 @@
     "type": "object",
     "title": "HTTPValidationError"
    },
+   "Message": {
+    "properties": {
+     "model": {
+      "type": "string",
+      "title": "Model",
+      "description": "Any name: the configured model answers",
+      "default": ""
+     },
+     "messages": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Messages"
+     },
+     "system": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "System"
+     },
+     "tools": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tools"
+     },
+     "thinking": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thinking",
+      "description": "`{\"type\": \"adaptive\"}` to think, `{\"type\": \"disabled\"}` not to. Left out: only if there is an effort"
+     },
+     "output_config": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output Config",
+      "description": "`effort`: low, medium, high, xhigh or max. `format`: a JSON schema for the answer"
+     }
+    },
+    "additionalProperties": true,
+    "type": "object",
+    "required": [
+     "messages"
+    ],
+    "title": "Message",
+    "description": "Anthropic's Messages request. Fields that only concern Anthropic's servers are ignored."
+   },
    "NewChat": {
     "properties": {
      "title": {
@@ -1193,6 +1358,106 @@
     },
     "type": "object",
     "title": "NewChat"
+   },
+   "NewClaudeMessage": {
+    "properties": {
+     "model": {
+      "type": "string",
+      "title": "Model",
+      "description": "Any name: the configured model answers",
+      "default": ""
+     },
+     "messages": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Messages"
+     },
+     "system": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "System"
+     },
+     "tools": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tools"
+     },
+     "thinking": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thinking",
+      "description": "`{\"type\": \"adaptive\"}` to think, `{\"type\": \"disabled\"}` not to. Left out: only if there is an effort"
+     },
+     "output_config": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output Config",
+      "description": "`effort`: low, medium, high, xhigh or max. `format`: a JSON schema for the answer"
+     },
+     "max_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Tokens",
+      "description": "Longest reply, thinking included"
+     },
+     "stream": {
+      "type": "boolean",
+      "title": "Stream",
+      "default": false
+     }
+    },
+    "additionalProperties": true,
+    "type": "object",
+    "required": [
+     "messages"
+    ],
+    "title": "NewClaudeMessage"
    },
    "NewMessage": {
     "properties": {

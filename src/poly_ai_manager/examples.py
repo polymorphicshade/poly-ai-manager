@@ -375,6 +375,14 @@ QWEN_CHAT: Groups = {
                 {"type": "image_url", "image_url": {"url": "https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/pipeline-cat-chonk.jpeg"}},
                 {"type": "text", "text": "What is in this picture?"}]}]),
         ]),
+        "POST /v1/messages": Op("Ask (Anthropic-compatible)", [
+            ex("Quick answer", model="qwen", max_tokens=2000, messages=[{"role": "user", "content": "Why is the sky blue? Answer in two sentences."}]),
+            ex("With thinking", model="qwen", max_tokens=8000, thinking={"type": "adaptive"}, output_config={"effort": "high"},
+               system="You are a careful mathematician.", messages=[{"role": "user", "content": "Is 2027 a prime number?"}]),
+            ex("Search the web", model="qwen", max_tokens=8000, tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": 3}],
+               messages=[{"role": "user", "content": "What is new in the latest llama.cpp release?"}]),
+        ]),
+        "POST /v1/messages/count_tokens": Op("Count tokens", [ex("Count", model="qwen", messages=[{"role": "user", "content": "Why is the sky blue?"}])]),
         "GET /v1/models": Op("List models"),
     },
     "Chats": {

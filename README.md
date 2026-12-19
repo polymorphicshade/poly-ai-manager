@@ -87,6 +87,8 @@ curl -X POST http://localhost:8080/apps/qwen-image/api/generate -F prompt="A red
 curl -X POST http://localhost:8080/api/apps/qwen-image/unload
 ```
 
+Claude Code can use Qwen Chat through the hub, so that its requests free the GPU first. Follow the Claude Code part of `poly-qwen-chat`'s README, with `http://<host>:8080/apps/qwen-chat` as `ANTHROPIC_BASE_URL`. This needs a hub without a password.
+
 ### GPU turns
 
 Requests that need the GPU take turns by app. Requests for the same app run together. A request for another app waits until they finish, including jobs queued inside the app and chat replies still being written, then the others' models are unloaded and it starts. Waiting requests go first come, first served, so a request can take a long time while FramePack works through a queue. Clients should allow for that with a long timeout.

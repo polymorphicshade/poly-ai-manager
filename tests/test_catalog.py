@@ -62,7 +62,7 @@ def test_kinds():
     assert kinds(generate)["seconds"] == "number" and generate["gpu"]
     assert not find(framepack, "/api/join")["gpu"]
     gpu = {op["path"]: op["gpu"] for g in catalog(qwen_chat) for op in g["operations"] if op["method"] == "POST"}
-    assert gpu == {"/v1/chat/completions": True, "/api/load": True, "/api/chats/{chat_id}/messages": True, "/api/chats/{chat_id}/regenerate": True,
+    assert gpu == {"/v1/chat/completions": True, "/v1/messages": True, "/v1/messages/count_tokens": True, "/api/load": True, "/api/chats/{chat_id}/messages": True, "/api/chats/{chat_id}/regenerate": True,
                    "/api/unload": False, "/api/files": False, "/api/chats": False, "/api/chats/{chat_id}/stop": False,
                    "/api/chats/{chat_id}/version": False, "/api/presets": False, "/api/settings/test-search": False}
 
